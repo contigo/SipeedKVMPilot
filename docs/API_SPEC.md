@@ -7,3 +7,6 @@ REST 스크립트: GET /api/vm/script, POST /api/vm/script/upload, POST /api/vm/
 MCP: HTTPS /api/mcp, 전용 Bearer 키, Streamable HTTP. screenshot, type_text, press_keys, move_mouse, click_mouse, scroll_mouse. 좌표 0~1. MCP 활성화 필요. REST 인증과 분리. 영상 및 WebSocket 입력은 기존 프로토콜 검증 후 적용.
 
 PC 에이전트 API는 미확정. 실제 장비에서 호출 검증 전 구현 완료로 간주하지 않는다.
+
+## 접속 및 인증 우선 검증
+v0.2.0 구현 전에 공식 소스에서 로그인 요청/응답, 세션 쿠키 또는 토큰, 만료/갱신, 로그아웃, 2차 인증 지원 여부를 확인한다. 실제 스키마는 아직 확정하지 않는다. 연결 테스트는 HTTPS 접근과 인증 성공을 분리한다. MCP 키는 최초 로그인에 요구하지 않는다.
