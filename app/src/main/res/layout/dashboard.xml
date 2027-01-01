@@ -1,0 +1,32 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:fitsSystemWindows="true" android:background="#101720">
+<androidx.drawerlayout.widget.DrawerLayout
+    android:id="@+id/drawer" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="#101720">
+    <LinearLayout android:id="@+id/contentPanel" android:layout_width="match_parent"
+        android:layout_height="match_parent" android:orientation="vertical">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="56dp"
+            android:gravity="center_vertical" android:background="#172532">
+            <Button android:id="@+id/menuButton" android:layout_width="56dp" android:layout_height="match_parent"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:text="☰" android:textSize="23sp" android:contentDescription="기기 메뉴"/>
+            <TextView android:id="@+id/deviceTitle" android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end"
+                android:textSize="19sp" android:textColor="#FFFFFF"/>
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:paddingHorizontal="12dp" android:text="● 인증됨" android:textColor="#88E3D5"/>
+        </LinearLayout>
+        <ScrollView android:id="@+id/pageScroll" android:layout_width="match_parent"
+            android:layout_height="0dp" android:layout_weight="1">
+            <LinearLayout android:id="@+id/page" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:paddingHorizontal="16dp" android:orientation="vertical"/>
+        </ScrollView>
+        <LinearLayout android:id="@+id/tabs" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:background="#172532"/>
+    </LinearLayout>
+    <ScrollView android:id="@+id/devicePanel" android:layout_gravity="left"
+        android:layout_width="320dp" android:layout_height="match_parent" android:background="#172532">
+        <LinearLayout android:id="@+id/deviceActions" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:padding="16dp" android:orientation="vertical"/>
+    </ScrollView>
+</androidx.drawerlayout.widget.DrawerLayout>
+</FrameLayout>

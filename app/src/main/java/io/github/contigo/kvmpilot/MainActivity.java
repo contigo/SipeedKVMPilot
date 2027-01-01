@@ -15,13 +15,14 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-        setContentView(R.layout.main);
+
         try {
             vault = new Vault(this);
             profiles = vault.read();
-            render();
-            findViewById(R.id.add).setOnClickListener(v -> form(-1));
+            showProfiles();
+
         } catch (Exception error) {
+            setContentView(R.layout.main);
             findViewById(R.id.add).setEnabled(false);
             message("저장소 오류", "프로필을 열 수 없습니다. 기존 데이터를 유지합니다.");
         }
@@ -39,7 +40,35 @@ public class MainActivity extends Activity {
     private AlertDialog active;
     private java.util.concurrent.Future<?> pending;
 
+    private Dashboard dashboard;
+    private Runnable unregisterBack;
+
+    private void showProfiles() {
+        setContentView(R.layout.main);
+        render();
+        findViewById(R.id.add).setOnClickListener(v -> form(-1));
+    }
+
+    @android.annotation.TargetApi(33)
+    private void registerBack() {
+        android.window.OnBackInvokedCallback callback = dashboard::back;
+        getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback);
+        unregisterBack = () -> getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(callback);
+    }
+
+    @Override public void onBackPressed() {
+        if (dashboard != null) dashboard.back();
+        else super.onBackPressed();
+    }
+
     private void clearLogin() {
+        if (dashboard != null) {
+            if (unregisterBack != null) unregisterBack.run();
+            unregisterBack = null;
+            dashboard = null;
+            showProfiles();
+        }
         generation++;
         session = null;
         if (pending != null) pending.cancel(true);
@@ -134,12 +163,10 @@ public class MainActivity extends Activity {
                     active.show();
                 } else if (result.state == Login.State.OK && !test) {
                     session = result;
-                    active = new AlertDialog.Builder(this).setTitle(title)
-                            .setMessage(session.origin + "\n인증 성공 · PC 상태 미확인")
-                            .setNegativeButton("로그아웃", (d,w) -> logout())
-                            .setPositiveButton("재연결", (d,w) -> connect(p, url, false,
-                                    p.optString("user"), p.optString("secret")))
-                            .setOnCancelListener(d -> clearLogin()).show();
+                    dashboard = new Dashboard(this, p.optString("name"), this::clearLogin,
+                            () -> connect(p, url, false, p.optString("user"), p.optString("secret")),
+                            this::logout, () -> { clearLogin(); form(-1); });
+                    if (android.os.Build.VERSION.SDK_INT >= 33) registerBack();
                 } else {
                     active = new AlertDialog.Builder(this).setTitle(title)
                             .setMessage(url + "\n" + result.state.message).setPositiveButton("확인", null).show();
@@ -204,7 +231,7 @@ public class MainActivity extends Activity {
             vault.write(next);
             profiles = next;
             dialog.dismiss();
-            render();
+            showProfiles();
         } catch (Exception error) {
             message("저장 실패", "보안 저장소를 확인하세요.");
         }
