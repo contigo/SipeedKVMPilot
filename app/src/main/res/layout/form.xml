@@ -1,0 +1,15 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content">
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingHorizontal="20dp" android:orientation="vertical" android:importantForAutofill="noExcludeDescendants">
+    <EditText android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/name" android:hint="기기 이름" android:inputType="text" android:singleLine="true" android:minHeight="48dp" android:saveEnabled="false"/>
+    <EditText android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/host" android:hint="LAN · Tailscale IP 또는 MagicDNS" android:inputType="textUri" android:singleLine="true" android:minHeight="48dp" android:saveEnabled="false"/>
+    <Switch android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/http" android:minHeight="48dp" android:text="HTTPS"/>
+    <EditText android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/port" android:hint="포트" android:inputType="number" android:singleLine="true" android:minHeight="48dp" android:saveEnabled="false"/>
+    <EditText android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/user" android:hint="사용자 이름" android:inputType="text" android:singleLine="true" android:minHeight="48dp" android:saveEnabled="false"/>
+    <EditText android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/password" android:hint="비밀번호" android:inputType="textPassword" android:singleLine="true" android:minHeight="48dp" android:saveEnabled="false"/>
+    <CheckBox android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/show" android:text="비밀번호 표시"/>
+    <CheckBox android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/remember" android:text="로그인 정보 저장"/>
+    <CheckBox android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/auto" android:text="선택 후 자동 로그인"/>
+    <Button android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/test" android:text="연결 테스트"/>
+    <Button android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/remove" android:text="기기 삭제" android:textColor="#FF9999"/>
+  </LinearLayout>
+</ScrollView>

@@ -1,0 +1,4 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:background="#203040" android:layout_marginBottom="12dp">
+    <Button android:id="@+id/connect" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:textAllCaps="false" android:gravity="center_vertical" android:padding="16dp" android:background="?android:attr/selectableItemBackground"/>
+    <ImageButton android:id="@+id/edit" android:layout_width="52dp" android:layout_height="52dp" android:background="?android:attr/selectableItemBackground" android:src="@drawable/pencil" android:scaleType="center" android:contentDescription="편집"/>
+</LinearLayout>
