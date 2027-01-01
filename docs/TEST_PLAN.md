@@ -28,3 +28,32 @@
 - APK 벡터 35dp, 420dpi 화면에서 편집 버튼 137×137px(약 52dp).
 - 디버그 APK SHA-256 `829505816B84C9A08EFC6BBF143DEA1D0F77CCC8A7905E6E79B725160BF53C6D`.
 - 실물 장비 및 네트워크 통신 미검증. 인증정보 유지와 세션 분리의 실제 로그인 검증은 v0.2.0에서 수행한다. 릴리스 빌드 미실시.
+
+## v0.2.0 체크포인트 (2027-01-01, 진행 보류)
+
+- 기준 커밋 7d68e0b. 원격 HEAD 일치, 기존 v0.1.0 APK 해시 일치. 프로젝트 Microsoft JDK 17 및 MINI_API_36 확인.
+- NanoKVM-Go [공식 로그인 처리](https://github.com/sipeed/NanoKVM-Go/blob/15cea067281202b928eab1747dccff683808f692/server/service/auth/login.go)와 [클라이언트](https://github.com/sipeed/NanoKVM-Go/blob/15cea067281202b928eab1747dccff683808f692/web/src/api/auth.ts) 확인. POST /api/auth/login에 username/password 전송. requires2FA 응답은 인증 완료가 아니며 challenge/code로 후속 요청. 성공 시 data.token과 nano-kvm-token 쿠키 발급. 인증 비활성 응답은 인증 성공과 구분. POST /api/auth/logout은 서버 설정에 따라 다른 세션에도 영향 가능.
+- 승인된 실물 KVM 및 접근 경로 미확보. 재개 시 대상 펌웨어의 만료·갱신 정책과 호환성 확인 후 구현, 모의 서버 및 에뮬레이터 테스트, 승인된 실물 인증 검증 필요. v0.2.0 구현·빌드·테스트·커밋·푸시 미실시.
+
+## v0.2.0 로컬 모의 검증 (2027-01-01)
+
+- MINI에서 gradlew.bat --offline testDebugUnitTest 통과. EndpointTest 2건, LoginTest 6건. 임시 인증서와 루프백 TLS 서버 사용.
+- 계정별 토큰 구분, 자동 로그인 동의 조건, 2단계 인증, 인증 실패·잘못된 응답·리디렉션·과대 응답·신뢰하지 않는 인증서·HTTP 거부 확인. 연결 중단 후 1회 재시도 및 재시도 제한 검증.
+- 프로필 선택 시에만 자동 로그인. 연결 테스트는 인증 후 세션을 보관하지 않음. 주소·포트·프로토콜·계정 변경 시 기존 비밀번호를 재사용하지 않음. 로그아웃은 앱 내부 세션만 정리.
+- 미검증: 에뮬레이터 UI, 실물 및 펌웨어 응답 형식, 세션 만료·갱신. 자체 서명 인증서 등록 미지원. APK 배포 및 릴리스 미실시.
+
+## v0.2.0 추가 검증
+- 로컬 testDebugUnitTest 12건 통과 (EndpointTest 2, LoginTest 10). 프로필·주소·포트 격리, 지문 누락·오류·일치, 인증서 교체·만료, 서버 로그아웃과 401 및 재접속 확인.
+- assembleDebug 및 apksigner 검증 후 MINI_API_36 설치. 등록 화면에서 자체 서명 임시 TLS 서버(호스트명 불일치)에 지문으로 연결 테스트 및 모의 OTP 성공. 프로필 저장 없이 종료.
+- 실물 로그인·로그아웃·재접속 및 실제 만료 동작은 미검증.
+
+## 2027-01-02 MINI v0.2.0 재검증
+- main 7d68e0b 및 진행 중 변경 기준. 오프라인 전체 재실행으로 debug 조립 및 단위 테스트 12건 통과. apksigner 검증 및 MINI_API_36 덮어쓰기 설치 성공. 보관한 debug APK SHA-256 B1C858BD5C937916191A2189931BF782ABC0B9D0507BA7ED33A24B2AD0AD2C5D.
+- MAIN/LAUNCHER로 MainActivity 콜드 시작 → 목록 → 신규 등록 → 임시 루프백 TLS 서버와 지문 기반 연결 테스트 → 모의 2단계 인증 → 인증 성공 표시 → 저장 취소 및 목록 복귀 확인.
+- 이번 UI 검증에서 저장 프로필 선택 및 자동 로그인, 로그아웃, 재연결은 미확인. 승인된 실물 경로가 없어 펌웨어 인증 및 만료·갱신 미검증. ROADMAP의 실물 검증 전 단계로 유지. 릴리스 빌드 및 배포 미실시.
+
+## v0.2.0 final verification - 2027-01-02 (MINI)
+
+- Supersedes the earlier pending physical-device verification entries. Directly tested the exact rebuilt debug APK (SHA-256 B1C858BD5C937916191A2189931BF782ABC0B9D0507BA7ED33A24B2AD0AD2C5D) installed on API 36 emulator, using the user's authorized NanoKVM Go+ saved profile. Actual HTTPS login PASS, actual logout success PASS, actual reconnect PASS. Repeated physical checks on both the preceding and rebuilt APK. The device certificate fingerprint was independently verified and matched; no credentials, certificate identifiers or private addresses are recorded here.
+- Latest unit test results: EndpointTest 2/2, LoginTest 10/10, no failures/errors. Mock TLS, certificate pinning and two-factor flow tested; real OTP was not required by the actual device session.
+- Verified SHA-256 of installed base APK matches the rebuilt artifact. Verified existing profile preserved after in-place installation. v0.1.0 original artifact and current artifact both verified by apksigner and the signer matches; application ID unchanged and versionCode increased 1 to 2. Real Fold6 hardware test was not performed. Debug APK for development prerelease only.

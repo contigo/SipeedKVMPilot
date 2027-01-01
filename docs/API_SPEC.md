@@ -13,3 +13,6 @@ v0.2.0 구현 전에 공식 소스에서 로그인 요청/응답, 세션 쿠키 
 
 ## 연결 주소
 LAN IP/Tailscale IP/MagicDNS를 호스트로 사용하고 서비스 포트를 적용한다. HTTPS 기본 443, HTTP 기본 80, 명시적 포트 우선. Tailscale 연결 자체가 HTTPS 인증서를 제공하는 것은 아니므로 인증서 검증 유지. 공식 참고: https://tailscale.com/docs/how-to/connect-to-devices
+
+## v0.2.0 인증 구현
+[공식 라우터](https://github.com/sipeed/NanoKVM-Go/blob/main/server/router/auth.go)와 [JWT 미들웨어](https://github.com/sipeed/NanoKVM-Go/blob/main/server/middleware/jwt.go)에 따라 POST /api/auth/logout 요청에 Bearer 토큰을 사용한다. HTTP 401은 만료 또는 무효로 처리한다. [로그아웃 구현](https://github.com/sipeed/NanoKVM-Go/blob/main/server/service/auth/login.go)은 RevokeTokensOnLogout 설정에 따라 전체 세션을 무효화할 수 있다.

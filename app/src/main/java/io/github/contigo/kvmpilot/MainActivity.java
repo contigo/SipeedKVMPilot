@@ -32,8 +32,136 @@ public class MainActivity extends Activity {
                 .setPositiveButton("확인", null).show();
     }
 
-    private void preview(String title, String endpoint) {
-        message(title, endpoint + "\n상태 미확인 · 실제 연결 및 인증은 v0.2.0부터 지원합니다.");
+    private final java.util.concurrent.ExecutorService worker =
+            java.util.concurrent.Executors.newSingleThreadExecutor();
+    private Login session;
+    private int generation;
+    private AlertDialog active;
+    private java.util.concurrent.Future<?> pending;
+
+    private void clearLogin() {
+        generation++;
+        session = null;
+        if (pending != null) pending.cancel(true);
+        pending = null;
+        if (active != null) active.dismiss();
+        active = null;
+    }
+
+    @Override protected void onStop() {
+        clearLogin();
+        super.onStop();
+    }
+
+    @Override protected void onDestroy() {
+        worker.shutdownNow();
+        super.onDestroy();
+    }
+
+    private EditText field(String hint, boolean secret) {
+        EditText input = new EditText(this);
+        input.setHint(hint);
+        input.setSingleLine(true);
+        input.setSaveEnabled(false);
+        input.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        input.setInputType(secret ? android.text.InputType.TYPE_CLASS_TEXT |
+                android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD : android.text.InputType.TYPE_CLASS_TEXT);
+        return input;
+    }
+
+    private void connect(JSONObject p, String url, boolean test, String user, String password) {
+        clearLogin();
+        if (p.optBoolean("http")) {
+            message("접속", Login.State.HTTP.message);
+            return;
+        }
+        if (Login.autoLogin(p.optBoolean("remember"), p.optBoolean("auto"), user, password)
+                || (test && !user.isEmpty() && !password.isEmpty())) {
+            submitLogin(p, url, test, user, password, null, null);
+            return;
+        }
+        LinearLayout fields = new LinearLayout(this);
+        fields.setOrientation(LinearLayout.VERTICAL);
+        EditText account = field("사용자 이름", false);
+        account.setText(user);
+        EditText secret = field(password.isEmpty() ? "비밀번호" : "비우면 저장된 비밀번호 사용", true);
+        fields.addView(account);
+        fields.addView(secret);
+        active = new AlertDialog.Builder(this).setTitle(p.optString("name")).setMessage(url)
+                .setView(fields).setNegativeButton("취소", null).setPositiveButton("로그인", null).create();
+        active.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        active.setOnDismissListener(d -> { if (active == d) active = null; });
+        active.show();
+        active.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String name = account.getText().toString().trim();
+            String pass = secret.getText().toString();
+            if (pass.isEmpty() && name.equals(user)) pass = password;
+            if (name.isEmpty()) { account.setError("사용자 이름 필요"); return; }
+            if (pass.isEmpty()) { secret.setError("비밀번호 필요"); return; }
+            submitLogin(p, url, test, name, pass, null, null);
+        });
+    }
+
+    private void submitLogin(JSONObject p, String url, boolean test, String user, String password,
+                             String challenge, String code) {
+        clearLogin();
+        int ticket = generation;
+        String title = (test ? "연결 테스트 · " : "") + p.optString("name");
+        active = new AlertDialog.Builder(this).setTitle(title)
+                .setMessage(url + "\n인증 중…")
+                .setNegativeButton("취소", (d,w) -> clearLogin()).setOnCancelListener(d -> clearLogin()).show();
+        String id = p.optString("id");
+        LeafPin pin;
+        try {
+            pin = p.has("pin") ? new LeafPin(id, p.getString("pinOrigin"), p.getString("pin")) : null;
+        } catch (JSONException | IllegalArgumentException invalid) {
+            clearLogin();
+            message(title, Login.State.TLS.message);
+            return;
+        }
+        pending = worker.submit(() -> {
+            Login result = Login.connect(id, url, user, password, challenge, code, test, pin);
+            runOnUiThread(() -> {
+                if (ticket != generation || isFinishing() || isDestroyed()) return;
+                active.dismiss();
+                if (result.state == Login.State.OTP && challenge == null) {
+                    EditText otp = field("인증 코드", true);
+                    active = new AlertDialog.Builder(this).setTitle(title).setMessage("2단계 인증")
+                            .setView(otp).setNegativeButton("취소", null)
+                            .setPositiveButton("확인", (d,w) -> submitLogin(p, url, test, null, null,
+                                    result.challenge, otp.getText().toString().trim())).create();
+                    active.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+                    active.show();
+                } else if (result.state == Login.State.OK && !test) {
+                    session = result;
+                    active = new AlertDialog.Builder(this).setTitle(title)
+                            .setMessage(session.origin + "\n인증 성공 · PC 상태 미확인")
+                            .setNegativeButton("로그아웃", (d,w) -> logout())
+                            .setPositiveButton("재연결", (d,w) -> connect(p, url, false,
+                                    p.optString("user"), p.optString("secret")))
+                            .setOnCancelListener(d -> clearLogin()).show();
+                } else {
+                    active = new AlertDialog.Builder(this).setTitle(title)
+                            .setMessage(url + "\n" + result.state.message).setPositiveButton("확인", null).show();
+                }
+            });
+        });
+    }
+
+    private void logout() {
+        Login current = session;
+        clearLogin();
+        if (current == null) return;
+        int ticket = generation;
+        pending = worker.submit(() -> {
+            Login result = current.logout();
+            runOnUiThread(() -> {
+                if (ticket == generation && !isFinishing() && !isDestroyed())
+                    message("로그아웃", result.state.message +
+                            (result.state == Login.State.LOGGED_OUT || result.state == Login.State.EXPIRED
+                                    ? "" : "\n로컬 세션만 삭제됨"));
+            });
+        });
     }
 
     private String address(boolean http, String host, int port) {
@@ -58,7 +186,7 @@ public class MainActivity extends Activity {
             String url = address(p.optBoolean("http"), p.optString("host"), p.optInt("port"));
             Button connect = row.findViewById(R.id.connect);
             connect.setText(name + "\n" + url + "\n미확인");
-            connect.setOnClickListener(v -> preview(name + " 접속", url));
+            connect.setOnClickListener(v -> connect(p, url, false, p.optString("user"), p.optString("secret")));
             View edit = row.findViewById(R.id.edit);
             edit.setContentDescription(name + " 편집");
             edit.setOnClickListener(v -> form(index));
@@ -72,6 +200,7 @@ public class MainActivity extends Activity {
             if (value == null) next.remove(index);
             else if (index < 0) next.put(value);
             else next.put(index, value);
+            clearLogin();
             vault.write(next);
             profiles = next;
             dialog.dismiss();
@@ -87,13 +216,15 @@ public class MainActivity extends Activity {
         EditText name = f.findViewById(R.id.name), host = f.findViewById(R.id.host),
                 port = f.findViewById(R.id.port), user = f.findViewById(R.id.user),
                 password = f.findViewById(R.id.password);
+        EditText fingerprint = f.findViewById(R.id.fingerprint);
+        fingerprint.setText(old.optString("pin"));
         Switch http = f.findViewById(R.id.http);
         CheckBox remember = f.findViewById(R.id.remember), auto = f.findViewById(R.id.auto);
         CheckBox show = f.findViewById(R.id.show);
         name.setText(old.optString("name"));
         host.setText(old.optString("host"));
         user.setText(old.optString("user"));
-        if (old.has("secret")) password.setHint("비밀번호 (비우면 기존 값 유지)");
+        if (old.has("secret")) password.setHint("주소·계정이 같으면 빈칸으로 기존 값 유지");
         show.setOnCheckedChangeListener((v, on) -> password.setTransformationMethod(
                 on ? null : PasswordTransformationMethod.getInstance()));
         remember.setChecked(old.optBoolean("remember"));
@@ -104,7 +235,7 @@ public class MainActivity extends Activity {
             if (!on) auto.setChecked(false);
         });
         http.setOnCheckedChangeListener((v, on) -> {
-            v.setText(on ? "HTTP · 암호화되지 않아 노출 위험" : "HTTPS");
+            v.setText(on ? "HTTP · 암호화되지 않아 로그인 불가" : "HTTPS");
             port.setHint(on ? "포트 (기본 80)" : "포트 (기본 443)");
         });
         port.setHint("포트 (기본 443)");
@@ -129,19 +260,45 @@ public class MainActivity extends Activity {
             if (label.isEmpty()) { name.setError("이름을 입력하세요"); name.requestFocus(); return; }
             if (!Endpoint.valid(target)) { host.setError("IP 또는 호스트명을 확인하세요"); host.requestFocus(); return; }
             if (number < 0) { port.setError("1~65535"); port.requestFocus(); return; }
-            if (v.getId() == R.id.test) {
-                preview("연결 테스트", address(http.isChecked(), target, number));
+            String origin = address(http.isChecked(), target, number);
+            String hex = fingerprint.getText().toString().trim();
+            try {
+                if (!hex.isEmpty()) hex = LeafPin.normalize(hex);
+                if (old.has("pin") && (hex.isEmpty() ||
+                        (!origin.equals(old.optString("pinOrigin")) && hex.equals(old.optString("pin"))))) {
+                    fingerprint.setError("새 주소는 별도 프로필로 등록하세요. 기존 지문을 제거할 수 없습니다.");
+                    fingerprint.requestFocus();
+                    return;
+                }
+                if (!hex.isEmpty() && http.isChecked()) throw new IllegalArgumentException();
+            } catch (IllegalArgumentException invalid) {
+                fingerprint.setError("HTTPS와 SHA-256 지문 64자리를 확인하세요");
+                fingerprint.requestFocus();
                 return;
             }
+            String account = user.getText().toString().trim();
+            String pass = password.getText().toString();
+            boolean same = target.equals(old.optString("host")) && number == old.optInt("port")
+                    && http.isChecked() == old.optBoolean("http") && account.equals(old.optString("user"));
+            same &= hex.equals(old.optString("pin"));
+            if (pass.isEmpty() && same) pass = old.optString("secret");
             try {
                 JSONObject p = new JSONObject().put("id", index < 0 ? UUID.randomUUID().toString() : old.getString("id"))
                         .put("name", label).put("host", target).put("port", number)
                         .put("custom", !raw.isEmpty()).put("http", http.isChecked())
                         .put("remember", remember.isChecked()).put("auto", auto.isChecked());
+                if (!hex.isEmpty()) p.put("pin", hex).put("pinOrigin", origin);
+                if (v.getId() == R.id.test) {
+                    connect(p, address(http.isChecked(), target, number), true, account, pass);
+                    return;
+                }
                 if (remember.isChecked()) {
-                    p.put("user", user.getText().toString());
-                    if (password.length() > 0) p.put("secret", password.getText().toString());
-                    else if (old.has("secret")) p.put("secret", old.getString("secret"));
+                    if (auto.isChecked() && (account.isEmpty() || pass.isEmpty())) {
+                        password.setError("자동 로그인에는 사용자 이름과 비밀번호가 필요합니다");
+                        return;
+                    }
+                    p.put("user", account);
+                    if (!pass.isEmpty()) p.put("secret", pass);
                 }
                 persist(index, p, dialog);
             } catch (JSONException error) {
